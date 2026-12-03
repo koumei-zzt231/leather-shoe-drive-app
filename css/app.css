@@ -1,0 +1,134 @@
+/* 骨組みの最小の書式。画面ごとの書式は、各ストーリーのタスクで足す */
+:root { color-scheme: light; }
+body { margin: 0; padding: 12px 16px; font: 16px/1.5 system-ui, sans-serif; background: #ffffff; color: #111111; }
+button, input, select, textarea { min-height: 44px; font: inherit; }
+button { min-width: 44px; }
+
+/* 共通。幅 360〜430 CSS ピクセルで横スクロールを出さない（FR-060） */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+#app { max-width: 100%; overflow-wrap: anywhere; }
+h1 { font-size: 1.4rem; margin: 8px 0 12px; }
+p { margin: 8px 0; }
+
+/* ボタン。文字は白地に 4.5:1 以上になる濃い色にする（FR-061） */
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border-radius: 8px; border: 2px solid #1a4f8b; background: #ffffff; color: #1a4f8b; cursor: pointer; max-width: 100%; }
+/* 押せない状態は、opacity で薄くせず、灰色の地・濃い灰色の文字・破線の枠で示す（opacity だと白文字が 2.07:1 になる。FR-061） */
+.btn:disabled { background: #e4e4e4; color: #4a4a4a; border: 2px dashed #5a5a5a; cursor: default; }
+.btn:focus-visible { outline: 3px solid #111111; outline-offset: 2px; }
+.btn-primary { background: #1a4f8b; color: #ffffff; }
+.btn-secondary { background: #ffffff; color: #1a4f8b; }
+.btn-danger { background: #8a1c1c; border-color: #8a1c1c; color: #ffffff; }
+.btn-nav { flex: 1 1 0; }
+.btn-nav[aria-current="page"] { background: #1a4f8b; color: #ffffff; }
+
+.screen { padding: 8px 0; }
+.notice { padding: 8px 12px; border-radius: 8px; font-weight: 600; }
+.notice-error { background: #fde8e8; color: #8a1c1c; border: 1px solid #8a1c1c; }
+
+/* 台帳の選択 */
+.ledger-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.btn-choice { width: 100%; flex-direction: column; align-items: flex-start; text-align: left; }
+.ledger-name { font-weight: 700; }
+.ledger-date { font-size: 0.9rem; }
+
+/* 台帳の画面の骨組み */
+.shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.shell-nav { display: flex; gap: 8px; margin: 12px 0; }
+.shell-content { padding: 8px 0; }
+
+/* 保存の状態は、色に加えて記号と文字で示す */
+.save-status { display: inline-block; max-width: 100%; min-height: 44px; line-height: 1.4; padding: 9px 12px; border-radius: 8px; font-weight: 700; border: 2px solid currentColor; }
+.save-status[data-state="saved"] { background: #e6f4ea; color: #0b5d1e; }
+.save-status[data-state="saving"] { background: #fff4d6; color: #6b4200; }
+.save-status[data-state="unsaved"] { background: #fde8e8; color: #8a1c1c; }
+
+.banner { margin: 8px 0; padding: 12px; border-radius: 8px; background: #fff4d6; color: #3d2600; border: 2px solid #6b4200; }
+.banner-text { margin: 0 0 8px; font-weight: 600; }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 登録画面（US2）。入力欄・ボタンは 44px 以上、エラーは色に加えて文字と太い枠で示す */
+.item-form { display: flex; flex-direction: column; gap: 12px; }
+.form-field { display: flex; flex-direction: column; gap: 4px; }
+.form-field input, .form-field textarea, .form-field select { width: 100%; max-width: 100%; padding: 8px 12px; border: 2px solid #555555; border-radius: 8px; background: #ffffff; color: #111111; }
+.form-field textarea { min-height: 88px; resize: vertical; }
+.form-field input:focus-visible, .form-field textarea:focus-visible, .form-field select:focus-visible { outline: 3px solid #111111; outline-offset: 2px; }
+.form-field [aria-invalid="true"] { border-color: #8a1c1c; border-style: dashed; border-width: 3px; }
+.field-label { font-weight: 700; }
+.field-hint { font-size: 0.9rem; color: #444444; }
+.field-error { margin: 0; color: #8a1c1c; font-weight: 700; }
+.field-error:not([hidden])::before { content: "! "; }
+.form-specific, .form-common { display: flex; flex-direction: column; gap: 12px; }
+.form-photo { display: flex; flex-direction: column; gap: 8px; }
+.photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.photo-img { max-width: 100%; max-height: 240px; border-radius: 8px; border: 1px solid #555555; }
+.notice-info { background: #e6f4ea; color: #0b5d1e; border: 1px solid #0b5d1e; }
+.form-status p { margin: 4px 0; }
+.btn-save { width: 100%; }
+
+/* 一覧・詳細・編集（US5）。カードは全体が押せる 44px 以上のボタン */
+.list-filter { margin-bottom: 12px; }
+.item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.item-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px; text-align: left; border: 2px solid #555555; border-radius: 8px; background: #ffffff; color: #111111; cursor: pointer; }
+.item-card:focus-visible { outline: 3px solid #111111; outline-offset: 2px; }
+.card-thumb { flex: 0 0 64px; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #eeeeee; color: #333333; font-size: 0.75rem; text-align: center; overflow: hidden; }
+.card-img { width: 64px; height: 64px; object-fit: cover; }
+.card-body { display: flex; flex-direction: column; min-width: 0; }
+.card-brand { font-weight: 700; }
+.card-category { font-size: 0.9rem; color: #333333; }
+.photo-note { font-size: 0.75rem; color: #333333; }
+.empty-note { color: #333333; }
+.detail-photo { margin: 8px 0; }
+.detail-photo .photo-note { font-size: 0.9rem; }
+.detail-list { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr); gap: 4px 12px; margin: 12px 0; }
+.detail-list dt { font-weight: 700; }
+.detail-list dd { margin: 0; white-space: pre-wrap; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.detail-section { margin: 16px 0; }
+.detail-section h2 { font-size: 1.1rem; margin: 8px 0; }
+.log-list { margin: 0; padding-left: 1.2em; }
+.confirm-box { margin: 12px 0; padding: 12px; border: 3px solid #8a1c1c; border-radius: 8px; background: #fde8e8; color: #3d0b0b; }
+.confirm-title { font-weight: 700; }
+
+/* 記録（US3）。入力欄・ボタンは 44px 以上。状態は色だけでなく文字でも示す */
+.log-status p { margin: 4px 0; }
+.log-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid #bbbbbb; }
+.log-row .log-list { flex: 1 1 auto; min-width: 0; }
+.btn-small { padding: 4px 12px; flex: 0 0 auto; }
+.log-confirm { margin: 12px 0; padding: 12px; border: 3px solid #8a1c1c; border-radius: 8px; background: #fde8e8; color: #3d0b0b; }
+.log-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 12px; border: 2px solid #555555; border-radius: 8px; }
+.log-form h3 { font-size: 1rem; margin: 0; }
+.choice-group { margin: 0; min-width: 0; padding: 8px 12px; border: 2px solid #555555; border-radius: 8px; }
+.choice-group legend { padding: 0 4px; }
+.choice-list { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.choice { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.choice input { width: 44px; height: 44px; margin: 0; flex: 0 0 auto; }
+.choice-group [aria-invalid="true"] { outline: 3px dashed #8a1c1c; outline-offset: 1px; }
+
+/* 保存の状態の表示と再保存（US4）。状態の文字は長くなることがあるため、折り返す */
+.save-box { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; }
+.save-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 競合の解決の画面（FR-032）。画面全体に重ね、中だけをスクロールする */
+.conflict-screen { position: fixed; inset: 0; z-index: 10; overflow-y: auto; overflow-x: hidden; padding: 12px 16px; background: #ffffff; color: #111111; }
+.conflict-item { margin: 12px 0; }
+.conflict-title { font-weight: 700; }
+.conflict-diff { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; margin: 8px 0; }
+.conflict-diff dt { font-weight: 700; margin-top: 6px; }
+.conflict-diff dd { margin: 0; padding-left: 12px; white-space: pre-wrap; }
+
+/* 取り込み画面（US6）。ボタン・入力欄は 44px 以上、状態は色に加えて文字で示す */
+.import-file { display: block; width: 100%; max-width: 100%; padding: 8px 12px; border: 2px solid #555555; border-radius: 8px; background: #ffffff; color: #111111; }
+.import-table-wrap { max-width: 100%; overflow-x: auto; }
+.import-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.import-table th, .import-table td { border: 1px solid #555555; padding: 4px 6px; text-align: right; }
+.import-table th { background: #eef2f7; color: #111111; }
+.import-table th[scope="row"], .import-table thead th:first-child { text-align: left; }
+.import-list { margin: 8px 0; padding-left: 20px; }
+.import-list li { margin: 4px 0; }
+.import-more { font-weight: 700; list-style: none; margin-left: -20px; }
+.import-approve { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; }
+.import-approve input { width: 44px; height: 44px; flex: 0 0 auto; }
+.import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.import-status { margin: 8px 0; }
