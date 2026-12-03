@@ -371,6 +371,9 @@ export function createApp({ root, auth, drive, store, saver, now }) {
   }
 
   function finishSignOut() {
+    // サインアウト時にロケーションを消去する。次のサインインで台帳を再探索させる（削除済みフォルダへの
+    // アップロードを防ぐ。store.clearAll は未保存の変更を消すため、ここでは clearLocation だけ呼ぶ）
+    store.clearLocation().catch((err) => console.warn('ロケーションの消去に失敗', err?.name ?? ''));
     auth.signOut();
     showSignin();
   }
