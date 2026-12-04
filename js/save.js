@@ -10,7 +10,8 @@ import {
 const LIST_KEYS = ['items', 'usageLogs', 'maintLogs', 'repairLogs'];
 const LOG_KEYS = ['usageLogs', 'maintLogs', 'repairLogs'];
 const TYPE_TO_KEY = { item: 'items', usageLog: 'usageLogs', maintLog: 'maintLogs', repairLog: 'repairLogs' };
-const CHOICES = ['take-theirs', 'take-mine', 'recreate', 'discard', 'delete', 'keep'];
+const MAX_VERSION_RECHECKS = 3;
+const CHOICES =['take-theirs', 'take-mine', 'recreate', 'discard', 'delete', 'keep'];
 // 5xx は一時的な通信側の失敗として、通信失敗と同じ扱いにする（再保存で足りる。R-14）
 const KIND_TO_REASON = {
   auth: 'auth', network: 'network', server: 'network', quota: 'quota',
@@ -229,36 +230,53 @@ export function createSaver({ drive, store, now, newId, onState }) {
       return { ok: true, status: 'saved' };
     }
 
-    // 1. 写真の先行アップロード
-    try {
-      await uploadPhotos(loc, pending);
-    } catch (err) {
-      return fail('photo-upload', err, pending);
-    }
-
-    // 2. 版の確認
-    let remote;
-    let remoteText;
-    let remoteVersion;
-    try {
+    // 1・2. 写真の先行アップロードと、版の確認（手順 S の1・2）。互いに独立なので並列に行う。
+    // どちらも最後まで待ち（allSettled）、片方の未処理の拒否を残さない。失敗の優先順位は従来どおり写真が先
+    async function fetchRemote() {
       if (!snapshot) {
         const loaded = await loadLedgerInternal(loc);
-        if (!loaded.ok) return fail('load', null, pending, { reason: loaded.reason });
+        if (!loaded.ok) return { failed: { step: 'load', reason: loaded.reason } };
         snapshot = await store.getSnapshot();
       }
       const current = await drive.getVersion(loc.ledgerId);
-      remoteVersion = current.version;
       if (current.version === String(snapshot.version)) {
-        remote = snapshot.ledger;
-        remoteText = JSON.stringify(snapshot.ledger);
-      } else {
-        const read = await drive.readLedger(loc.ledgerId);
-        if (!isReadableLedger(read.json)) return fail('read', null, pending, { reason: 'ledger_unreadable' });
-        remote = read.json;
-        remoteText = read.text;
+        return { remote: snapshot.ledger, remoteText: JSON.stringify(snapshot.ledger), remoteVersion: current.version };
       }
-    } catch (err) {
-      return fail('version', err, pending);
+      const read = await drive.readLedger(loc.ledgerId);
+      if (!isReadableLedger(read.json)) return { failed: { step: 'read', reason: 'ledger_unreadable' } };
+      return { remote: read.json, remoteText: read.text, remoteVersion: current.version };
+    }
+
+    const [photoResult, remoteResult] = await Promise.allSettled([uploadPhotos(loc, pending), fetchRemote()]);
+    if (photoResult.status === 'rejected') return fail('photo-upload', photoResult.reason, pending);
+    if (remoteResult.status === 'rejected') return fail('version', remoteResult.reason, pending);
+    if (remoteResult.value.failed) {
+      return fail(remoteResult.value.failed.step, null, pending, { reason: remoteResult.value.failed.reason });
+    }
+    let { remote, remoteText, remoteVersion } = remoteResult.value;
+
+    // 写真をアップロードした保存だけ、統合の直前に版をもう一度確かめる（アップロードの間に別の端末が更新した分を失わないため）。
+    // 違っていれば読み直して remote を取り替える。繰り返しは上限つきで、超えたら再試行可能な失敗（pending を保持）
+    const uploadedPhoto = pending.some((c) => c.photoBlob instanceof Blob && typeof c.photoName === 'string');
+    if (uploadedPhoto) {
+      let settled = false;
+      for (let attempt = 0; attempt < MAX_VERSION_RECHECKS && !settled; attempt += 1) {
+        try {
+          const current = await drive.getVersion(loc.ledgerId);
+          if (current.version === String(remoteVersion)) {
+            settled = true;
+          } else {
+            const read = await drive.readLedger(loc.ledgerId);
+            if (!isReadableLedger(read.json)) return fail('read', null, pending, { reason: 'ledger_unreadable' });
+            remote = read.json;
+            remoteText = read.text;
+            remoteVersion = current.version;
+          }
+        } catch (err) {
+          return fail('version', err, pending);
+        }
+      }
+      if (!settled) return fail('version', null, pending, { reason: 'network' });
     }
 
     // 3. 統合。保存済みなのに確認に失敗して再送された追加は、重複して加えない
@@ -355,8 +373,9 @@ export function createSaver({ drive, store, now, newId, onState }) {
     // 6. 書き込みの確認。版の増え方から他の端末の更新を推定しない
     let verified;
     try {
-      const after = await readRemote(loc);
-      verified = { version: after.version, json: after.read.json };
+      // 版の取得と内容の読み取りは独立なので並列にする。内容の検証（読めること）は従来どおり必須
+      const [version, read] = await Promise.all([drive.getVersion(loc.ledgerId), drive.readLedger(loc.ledgerId)]);
+      verified = { version: version.version, json: read.json };
     } catch (err) {
       return fail('verify', err, pending);
     }
