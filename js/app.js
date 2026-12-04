@@ -284,9 +284,18 @@ export function createApp({ root, auth, drive, store, saver, now, timing = null 
       return;
     }
     if (result.reason === 'notFound' && recorded) {
-      // 記録はあるのに Drive に無い。削除されたとみなし、自動では作らない（FR-005）
+      // 記録はあるのに Drive に無い（ごみ箱の中も「無い」）。削除されたとみなし、自動では作らない（FR-005）。
+      // ただし、同じ Drive に生きている台帳があれば、それを開く（PC で作り直した場合）。
+      // 探す前に記録を消すと、探すのに失敗した後の再試行で自動作成に進むため、探せた後に消す
+      const found = await drive.findLedgers();
       await store.clearLocation();
-      renderLedgerMissing(root, { onCreate: () => confirmCreate() });
+      if (found.length === 1) {
+        await openFound(found[0], { resumeSave });
+      } else if (found.length > 1) {
+        renderLedgerSelect(root, { ledgers: found, onSelect: (file) => openFound(file, { resumeSave }) });
+      } else {
+        renderLedgerMissing(root, { onCreate: () => confirmCreate() });
+      }
       return;
     }
     const key = result.reason === 'ledger_unreadable' ? 'ledger_unreadable' : result.reason;

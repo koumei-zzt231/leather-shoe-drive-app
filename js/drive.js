@@ -215,8 +215,10 @@ export function createDriveClient({ getToken, fetchImpl = fetch, timeoutMs = 300
     async getVersion(ledgerId) {
       checkId(ledgerId);
       const data = await send(
-        `/drive/v3/files/${ledgerId}?${query({ fields: 'version,headRevisionId,modifiedTime' })}`,
+        `/drive/v3/files/${ledgerId}?${query({ fields: 'version,headRevisionId,modifiedTime,trashed' })}`,
       );
+      // ごみ箱の中の台帳は、files.get で読めても「無い」ものとして扱う（読み書きの対象にしない）
+      if (data?.trashed === true) throw new DriveError('notFound', { status: 404, reason: 'trashed' });
       if (data?.version === undefined || data.version === null) {
         throw new DriveError('unknown', { reason: 'badResponse' });
       }
