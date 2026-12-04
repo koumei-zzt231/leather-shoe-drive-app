@@ -132,3 +132,8 @@ p { margin: 8px 0; }
 .import-approve input { width: 44px; height: 44px; flex: 0 0 auto; }
 .import-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .import-status { margin: 8px 0; }
+
+/* 開発用の計測の欄（?debug=1 のときだけ出る）。本文と同じ配色で、横にはみ出さない */
+.debug-panel { margin: 16px 0 0; padding: 8px 12px; border: 2px solid #555555; border-radius: 8px; background: #f2f2f2; color: #111111; font-size: 0.875rem; overflow-wrap: anywhere; }
+.debug-title { margin: 0 0 4px; font-size: 0.875rem; }
+.debug-line { margin: 0; }

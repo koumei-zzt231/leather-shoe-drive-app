@@ -41,7 +41,7 @@ function placeholderRegister(content) {
   content.replaceChildren(el('p', { text: '登録の画面は準備中です。' }));
 }
 
-export function createApp({ root, auth, drive, store, saver, now }) {
+export function createApp({ root, auth, drive, store, saver, now, timing = null }) {
   if (!root || !auth || !drive || !store || !saver) throw new TypeError('root・auth・drive・store・saver が必要');
   if (typeof now !== 'function') throw new TypeError('now は関数でなければならない');
 
@@ -92,6 +92,7 @@ export function createApp({ root, auth, drive, store, saver, now }) {
       showSignin(authMessage(err));
       return;
     }
+    timing?.signedIn();
     await resolveLedger();
   }
 
@@ -116,6 +117,7 @@ export function createApp({ root, auth, drive, store, saver, now }) {
       shell.clearBanner();
       await saveRemaining();
     } else {
+      timing?.signedIn();
       await resolveLedger({ resumeSave: true });
     }
   }
@@ -273,6 +275,7 @@ export function createApp({ root, auth, drive, store, saver, now }) {
   async function loadAndEnter(location, { recorded, resumeSave }) {
     const result = await saver.loadLedger(location);
     if (result.ok) {
+      timing?.ledgerLoaded(result.ledger);
       await enterShell(result.ledger, resumeSave);
       return;
     }
@@ -307,6 +310,7 @@ export function createApp({ root, auth, drive, store, saver, now }) {
         store,
         drive,
         now,
+        timing,
         handleConflicts: (conflicts) => api.handleConflicts(conflicts),
         // 保存後の台帳を画面に反映する（一覧の件数・次の登録の ID の重複の確認に使う）
         setLedger: (next) => { ledger = next; },
@@ -385,6 +389,7 @@ export function createApp({ root, auth, drive, store, saver, now }) {
 
     // saver の onState から呼ぶ
     handleSaveState(state) {
+      timing?.onSaveState(state);
       if (!shell) return;
       shell.setSaveState(state);
     },

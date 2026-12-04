@@ -133,6 +133,10 @@ function renderList(content, context, { notice = null } = {}) {
   root.append(heading, noticeBox, total, filterRow, listBox);
   content.replaceChildren(root);
   renderCards();
+  // 開発用の計測（?debug=1）。最初のカードが描画された後の時刻を記録する（SC-006）
+  if (ctx.timing && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => ctx.timing.firstListPainted());
+  }
   watchRemoval(root, () => scope.dispose());
 }
 

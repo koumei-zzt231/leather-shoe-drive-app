@@ -6,6 +6,7 @@ import { openStore } from './store.js';
 import { createSaver } from './save.js';
 import { generateUniqueId } from './ids.js';
 import { createApp } from './app.js';
+import { createTiming, renderDebugPanel } from './ui/debug-timing.js';
 
 const GIS_WAIT_MS = 10000;
 const GIS_POLL_MS = 50;
@@ -55,7 +56,10 @@ async function start() {
     newId: (used) => generateUniqueId(used),
     onState: (state) => app?.handleSaveState(state),
   });
-  app = createApp({ root, auth, drive, store, saver, now });
+  // 計測の欄は ?debug=1 のときだけ作る（付いていなければ DOM にも出さない）
+  const timing = new URLSearchParams(globalThis.location.search).get('debug') === '1' ? createTiming() : null;
+  if (timing) renderDebugPanel(document.body, timing);
+  app = createApp({ root, auth, drive, store, saver, now, timing });
   app.start();
 }
 
