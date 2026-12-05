@@ -11,6 +11,8 @@ const LIST_KEYS = ['items', 'usageLogs', 'maintLogs', 'repairLogs'];
 const LOG_KEYS = ['usageLogs', 'maintLogs', 'repairLogs'];
 const TYPE_TO_KEY = { item: 'items', usageLog: 'usageLogs', maintLog: 'maintLogs', repairLog: 'repairLogs' };
 const MAX_VERSION_RECHECKS = 3;
+// 写真のアップロードの同時数（Drive への同時リクエストは 4 まで）
+const PHOTO_UPLOAD_CONCURRENCY = 4;
 const CHOICES =['take-theirs', 'take-mine', 'recreate', 'discard', 'delete', 'keep'];
 // 5xx は一時的な通信側の失敗として、通信失敗と同じ扱いにする（再保存で足りる。R-14）
 const KIND_TO_REASON = {
@@ -182,13 +184,55 @@ export function createSaver({ drive, store, now, newId, onState }) {
     }
   }
 
-  async function uploadPhotos(loc, pending) {
+  // 写真の先行アップロード。同時 PHOTO_UPLOAD_CONCURRENCY 件のワーカープール。
+  // 同じ photoName は 1 つの作業にまとめ（同じ名前を同時に作らない）、1 枚の中は「探す→作る」の順に行う。
+  // 1 件が失敗したら新しい取り出しを止め、実行中の件が終わってから最初の失敗を投げる。
+  // onProgress(done, total) は完了ごとに呼ぶ（total は写真つきの変更の数）。コールバックの例外は握りつぶす
+  async function uploadPhotos(loc, pending, onProgress) {
+    const groups = new Map();
+    let total = 0;
     for (const change of pending) {
       if (!(change.photoBlob instanceof Blob) || typeof change.photoName !== 'string') continue;
-      const existing = await drive.findPhotoByName(loc.photosId, change.photoName);
-      // 同名が既にあれば再利用する（再試行で重複して作らない）。複数あれば先頭＝最も古いものが使われる
-      if (existing.length === 0) await drive.createPhoto(loc.photosId, change.photoName, change.photoBlob);
+      total += 1;
+      const group = groups.get(change.photoName);
+      if (group) group.count += 1;
+      else groups.set(change.photoName, { name: change.photoName, blob: change.photoBlob, count: 1 });
     }
+    if (total === 0) return;
+    const notify = (done) => {
+      if (typeof onProgress !== 'function') return;
+      try {
+        onProgress(done, total);
+      } catch {
+        // 進み具合の通知の失敗で保存を止めない
+      }
+    };
+    notify(0);
+    const queue = [...groups.values()];
+    let done = 0;
+    let failed = false;
+    let firstError;
+    async function worker() {
+      while (!failed) {
+        const task = queue.shift();
+        if (!task) return;
+        try {
+          const existing = await drive.findPhotoByName(loc.photosId, task.name);
+          // 同名が既にあれば再利用する（再試行で重複して作らない）。複数あれば先頭＝最も古いものが使われる
+          if (existing.length === 0) await drive.createPhoto(loc.photosId, task.name, task.blob);
+        } catch (err) {
+          if (!failed) {
+            failed = true;
+            firstError = err;
+          }
+          return;
+        }
+        done += task.count;
+        notify(done);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(PHOTO_UPLOAD_CONCURRENCY, queue.length) }, worker));
+    if (failed) throw firstError;
   }
 
   function parentDeletedConflicts(merged, remote) {
@@ -247,7 +291,7 @@ export function createSaver({ drive, store, now, newId, onState }) {
       return { remote: read.json, remoteText: read.text, remoteVersion: current.version };
     }
 
-    const [photoResult, remoteResult] = await Promise.allSettled([uploadPhotos(loc, pending), fetchRemote()]);
+    const [photoResult, remoteResult] = await Promise.allSettled([uploadPhotos(loc, pending, options.onProgress), fetchRemote()]);
     if (photoResult.status === 'rejected') return fail('photo-upload', photoResult.reason, pending);
     if (remoteResult.status === 'rejected') return fail('version', remoteResult.reason, pending);
     if (remoteResult.value.failed) {

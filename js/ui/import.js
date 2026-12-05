@@ -237,7 +237,9 @@ function renderImport(content, context) {
 
     let result;
     try {
-      result = await saver.save();
+      result = await saver.save(photoTotal > 0
+        ? { onProgress: (done, total) => say(status, `写真を保存中 ${done}/${total}`) }
+        : undefined);
     } catch (err) {
       console.error('保存の呼び出しに失敗', err?.name ?? '');
       result = { ok: false, reason: 'unknown' };
